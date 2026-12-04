@@ -32,6 +32,10 @@ theme = "PaperMod"
       name = "About Me"
       url = "/experience"
 
+    [[params.profileMode.buttons]]
+      name = "Hire Me"
+      url = "https://studio.yentsaidev.com/"
+
   [[params.socialIcons]]
     name = "github"
     url = "https://github.com/yanzzzzzzzzz"
@@ -69,3 +73,9 @@ theme = "PaperMod"
     name = "Blog"
     url = "/blog/"
     weight = 3
+
+  [[menu.main]]
+    identifier = "hire"
+    name = "Hire Me"
+    url = "https://studio.yentsaidev.com/"
+    weight = 4
