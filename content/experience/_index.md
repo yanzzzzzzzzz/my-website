@@ -54,7 +54,7 @@ title: "Experience"
 
   <div class="timeline-item">
     <div class="timeline-date">Sep 2022 – Present</div>
-    <div class="timeline-title">🔧 Core Backend Engineer, Nexify Limited, Taipei</div>
+    <div class="timeline-title">🔧 Backend Engineer, Nexify Limited, Taipei</div>
     <div>
       <p>Building and maintaining large-scale government systems using C# / .NET 6–8, SQL Server, EF Core, and NexTore framework. End-to-end backend development across complex workflows, legal/financial documents, and multi-role access control.</p>
       <div class="skills">
