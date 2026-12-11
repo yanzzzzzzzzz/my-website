@@ -1,49 +1,29 @@
 ---
-title: 個人資產管理系統 (Personal Asset Management System)
+title: "Plotline 股事線｜個人資產管理系統"
 year: 2025
-skills: ["Vue 3", "TypeScript", "Supabase", "PostgreSQL", "RLS Security", "Chart.js"]
-summary: 全方位的投資組合追蹤平台，整合台美股即時數據，採用 Serverless 架構與嚴格的資料安全策略。
-images: ["/images/asset-management/1.png"]
+skills: ["Go", "SQLite", "JavaScript", "REST API", "FIFO"]
+summary: 整合多家券商的交易紀錄與現金餘額，追蹤台股、美股、日股和加密貨幣的持股成本、損益與每月資產變化。
 github: ""
-demo: "https://personal-asset-management-system.pages.dev/"
+demo: "https://portfolio.yentsaidev.com/"
 ---
+
+## 線上 Demo
+
+[開啟 Plotline 股事線](https://portfolio.yentsaidev.com/)，使用下方帳密登入即可查看範例投資組合。
+
+- 帳號 `demo`
+- 密碼 `portfolio-demo`
+
+Demo 是共用帳號，使用獨立的範例資料庫。資料每天台北時間凌晨 4 點及服務重啟時還原。請使用範例資料體驗匯入與編輯。
 
 ## 專案概覽
 
-這是一款專為現代投資者打造的單頁應用程式 (SPA)，旨在解決分散於不同券商與銀行的資產難以統一追蹤的痛點。系統支援即時匯率換算，能將台股、美股、加密貨幣及銀行存款統一以基準貨幣計算淨值，並提供視覺化的歷史趨勢分析。
+我開發 Plotline 股事線，是為了取代原本用 Google Sheets 維護的投資紀錄。它把分散在各家券商的持股、交易與現金餘額放在同一個介面，可以切換帳戶查看，也能換算成新台幣檢視整體資產。
 
-## 核心技術亮點
+- **持股與損益**　查看台股、美股、日股及加密貨幣的報價，並追蹤個別標的的成本、市值與歷史損益。
+- **交易紀錄**　支援 CSV 匯入與匯出，可記錄買賣、股利及股票分割。匯入可辨識中英文欄位及民國與西元日期。
+- **月報與績效**　查看月底資產與現金餘額，並將投資組合的表現與大盤比較。
 
-在這個專案中，我不僅實作了功能，更專注於效能優化與架構設計：
+## 技術實作
 
-- **高效能數據處理**：實作了智慧型快取機制 (Smart Caching)，在前端與 Supabase Database 間建立快取層，大幅減少 Finnhub 與 FinMind 的外部 API 呼叫次數，提升載入速度並節省 API Quota。
-- **強健的批次匯入系統**：設計了 `Parse -> Validate -> Prepare -> Batch Insert` 的資料管線模式。支援從 CSV/Excel 匯入數百筆交易紀錄，包含自動錯誤偵測與資料清洗，確保資料庫的一致性。
-- **企業級資料安全**：完全依賴 Supabase 的 **Row Level Security (RLS)** 政策。資料庫層級強制執行存取控制，確保使用者只能存取屬於自己的資產數據，即使 API 金鑰外洩也能保障資料安全。
-- **即時互動介面**：使用 Vue 3 Composition API 搭配 Pinia 狀態管理，實現了 Excel 風格的直覺編輯介面，支援即時運算與響應式更新。
-
-## 詳細功能特色
-
-- **多市場即時追蹤**：
-  - **美股**：整合 Finnhub API，支援美股盤後價格更新。
-  - **台股**：整合 FinMind API，即時追蹤台灣上市櫃股票。
-  - **加密貨幣**：透過 CoinGecko API 追蹤主流加密貨幣資產。
-- **智慧匯率換算**：自動處理多幣別（USD, TWD, Crypto）之間的即時匯率轉換，提供統一的資產淨值視圖。
-- **互動式儀表板**：
-  - 資產配置圓餅圖
-  - 淨值歷史趨勢圖 (Time-series Analysis)
-  - 損益熱力圖
-- **身份驗證**：整合 Google OAuth 2.0 與 Supabase Auth，支援無密碼登入體驗 (Magic Link)。
-
-## 技術堆疊細節
-
-- **Frontend**: Vue 3, TypeScript, Vite, Pinia
-- **Visualization**: Chart.js, Vue-Chartjs
-- **Backend (BaaS)**: Supabase (PostgreSQL, Auth, Edge Functions)
-- **Data Engineering**: Axios, date-fns, xlsx (用於資料 ETL)
-
-## 開發心得與挑戰
-
-- **挑戰：第三方 API 速率限制 (Rate Limiting)**
-  - **解決方案**：在匯入模組中實作了 Promise 併發控制與指數退避 (Exponential Backoff) 策略，並在資料庫層建立價格快取表 (Stock Prices Engine)，有效解決了外匯與股價 API 的呼叫限制問題。
-- **挑戰：複雜的資料驗證**
-  - **解決方案**：建立了一套可擴充的驗證器 (Validator Pattern)，針對不同資產類型（股票、法幣、加密貨幣）定義獨立的驗證邏輯，確保匯入資料的準確性。
+後端用 Go 提供 JSON API，前端使用原生 JavaScript，資料存於 SQLite。成本計算採先進先出法（FIFO），可依券商帳戶追蹤每批持股。系統把歷史收盤價存入本機快取，供走勢圖與月報重複使用。
