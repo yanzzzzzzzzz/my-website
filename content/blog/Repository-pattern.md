@@ -68,245 +68,68 @@ public class CommentRepository : ICommentRepository
 }
 ```
 
-## 實快速切換Dapper與EF操作
+## 範例：查詢已發布的文章 {#實快速切換dapper與ef操作}
 
-[完整code放在github](https://github.com/yanzzzzzzzzz/RepositoryTest)
+假設部落格只能顯示已發布文章的標題。`IBlogRepository` 定義如何依編號取得文章，`BlogService` 負責判斷文章能否公開。這個範例用記憶體存放兩篇文章，方便直接執行。
 
-建立通用interface
+把下面的程式貼到 .NET Console 專案的 `Program.cs`，再執行 `dotnet run`。
 
-```C#
-public interface IGenericRepository<T>
+```csharp
+using System;
+using System.Collections.Generic;
+
+IBlogRepository repository = new InMemoryBlogRepository();
+var service = new BlogService(repository);
+
+Console.WriteLine(service.GetPublishedTitle(1) ?? "文章未公開");
+Console.WriteLine(service.GetPublishedTitle(2) ?? "文章未公開");
+
+public record BlogPost(int Id, string Title, bool IsPublished);
+
+public interface IBlogRepository
 {
-    Task Create(T entity);
-    Task<List<T>> GetAll();
-    Task Update(T entity);
-    Task Delete(int id);
-    
+    BlogPost? FindById(int id);
 }
-```
 
-對通用interface繼承後新增一個初始化DB function 的接口
-
-```C#
-public interface IBlogRepository:IGenericRepository<BlogModel>
+public sealed class InMemoryBlogRepository : IBlogRepository
 {
-    void InitBlogTable();
+    private readonly Dictionary<int, BlogPost> posts = new()
+    {
+        [1] = new BlogPost(1, "認識 Repository Pattern", true),
+        [2] = new BlogPost(2, "下一篇文章", false)
+    };
+
+    public BlogPost? FindById(int id)
+    {
+        return posts.TryGetValue(id, out var post) ? post : null;
+    }
 }
-```
 
-### Dapper Repository 實作
-
-```C#
-public class DapperBlogRepository : IBlogRepository
+public sealed class BlogService
 {
-    private readonly ConnectionStringProvider connectionStringProvider;
-    private static bool isInit = false;
+    private readonly IBlogRepository repository;
 
-    public DapperBlogRepository(ConnectionStringProvider connectionStringProvider)
+    public BlogService(IBlogRepository repository)
     {
-        this.connectionStringProvider = connectionStringProvider;
-        InitBlogTable();
+        this.repository = repository;
     }
 
-    public void InitBlogTable()
+    public string? GetPublishedTitle(int id)
     {
-        using var connection = new SQLiteConnection(connectionStringProvider.ConnectionString);
-        connection.Execute(@"
-                    Create table if not exists Blog (
-                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        Title VARCHAR(50),
-                        Content VARCHAR(50)
-                    )");
-        if (!isInit)
-        {
-            var data = connection.Query<BlogModel>("select * from Blog").ToList();
-            if (!data.Any())
-            {
-                foreach (var blog in Util.generatorData())
-                {
-                    connection.Execute("Insert into Blog(Title, Content) values (@Title, @Content)", blog);
-                }
-            }
-            isInit = true;
-        }
-    }
-    public Task Create(BlogModel entity)
-    {
-        using var connection = new SQLiteConnection(connectionStringProvider.ConnectionString);
-        return connection.ExecuteAsync("Insert into Blog(Title, Content) values (@Title, @Content)", entity);
-    }
-
-    public Task Delete(int id)
-    {
-        using var connection = new SQLiteConnection(connectionStringProvider.ConnectionString);
-        return connection.ExecuteAsync("DELETE FROM Blog WHERE Id=@id", new { Id = id });
-        
-    }
-
-    public async Task<List<BlogModel>> GetAll()
-    {
-        using var connection = new SQLiteConnection(connectionStringProvider.ConnectionString);
-        return (await connection.QueryAsync<BlogModel>("select * from Blog")).ToList();
-    }
-    public Task Update(BlogModel entity)
-    {
-        using var connection = new SQLiteConnection(connectionStringProvider.ConnectionString);
-        return connection.ExecuteAsync("UPDATE Blog SET Title = @Title, Content = @Content WHERE Id=@Id", entity);
+        var post = repository.FindById(id);
+        return post is { IsPublished: true } ? post.Title : null;
     }
 }
 ```
 
-### Controller實作
+執行結果如下。
 
-Controller端建構子注入Repository 使用function
-
-```C#
-[Route("api/[controller]")]
-[ApiController]
-public class BlogController : ControllerBase
-{
-    private readonly IBlogRepository blogRepository;
-
-    public BlogController(IBlogRepository blogRepository)
-    {
-        this.blogRepository = blogRepository;
-    }
-
-    [HttpGet]
-    public Task<List<BlogModel>> GetAll()
-    {
-        return blogRepository.GetAll();
-    }
-    [HttpPost]
-    public Task Create(BlogModel blogModel)
-    {
-        return blogRepository.Create(blogModel);
-    }
-    [HttpPut]
-    public Task Update(BlogModel blogModel)
-    {
-        return blogRepository.Update(blogModel);
-    }
-    [HttpDelete("{id}")]
-    public Task Delete(int id)
-    {
-        return blogRepository.Delete(id);
-    }
-}
+```text
+認識 Repository Pattern
+文章未公開
 ```
 
-### 依賴注入
-
-在Program.cs啟動Web前依賴注入IBlogRepository
-
-```C#
-var builder = WebApplication.CreateBuilder(args);
-// ...
-builder.Services.AddScoped<IBlogRepository, DapperBlogRepository>()
-//...
-var app = builder.Build();
-//...
-app.Run();
-```
-
-到這裡完成使用Dapper操作DB的api實作
-
-再來加入EntityFramework的Repository實作
-
-### EF Repository 實作
-
-```C#
-public class EFBlogRepository : IBlogRepository
-    {
-        private readonly EFDbContext _context;
-
-        public EFBlogRepository(EFDbContext context)
-        {
-            _context = context;
-            InitBlogTable();
-        }
-
-        private static bool isInit = false;
-        public async Task Create(BlogModel entity)
-        {
-            await _context.AddAsync(entity);
-            await _context.SaveChangesAsync();
-        }
-
-        public async Task Delete(int id)
-        {
-            var blog = await _context.Blog.SingleOrDefaultAsync(e => e.Id == id);
-            if (blog == null)
-            {
-                throw new Exception("Not found");
-            }
-            _context.Blog.Remove(blog);
-            await _context.SaveChangesAsync();
-        }
-
-        public Task<List<BlogModel>> GetAll()
-        {
-            return _context.Blog.ToListAsync();
-        }
-
-        public void InitBlogTable()
-        {
-            if (!isInit)
-            {
-                if (!_context.Blog.Any())
-                {
-                    _context.Blog.AddRange(Common.Common.generatorData());
-                    _context.SaveChanges();
-                }
-                isInit = true;
-            }
-        }
-
-        public async Task Update(BlogModel entity)
-        {
-            var blog = await _context.Blog.SingleOrDefaultAsync(e => e.Id == entity.Id);
-            if (blog == null)
-            {
-                throw new Exception("Not found");
-            }
-            blog.Title = entity.Title;
-            blog.Content = entity.Content;
-            _context.Blog.Update(blog);
-            await _context.SaveChangesAsync();
-        }
-    }
-```
-
-### 決定注入哪個實作
-
-appsettings.json新增參數
-
-```C#
-{
-  // ...,
-  "DataAccessLibrary": "Dapper" //Dapper or EF
-}
-```
-
-Program.cs 讀取appsettings的參數來決定注入哪個Repository
-
-```C#
-// ...
-var dataAccessLibrary = configuration.GetSection("DataAccessLibrary").Get<string>();
-if (dataAccessLibrary == "Dapper")
-{
-    Console.WriteLine("Use Dapper");
-    builder.Services.AddScoped<IBlogRepository, DapperBlogRepository>();
-}
-else
-{
-    Console.WriteLine("Use EF");
-    builder.Services.AddScoped<IBlogRepository, EFBlogRepository>();
-}
-// ...
-```
-
-這樣就完成使用外部參數的方式來快速切換資料庫實作的功能
+如果之後要從資料庫讀取文章，可以用 Dapper 或 EF Core 實作同一個 `IBlogRepository`，再把新的實作注入 `BlogService`。文章是否公開的判斷仍由服務層處理。
 
 ## 解決了甚麼
 
